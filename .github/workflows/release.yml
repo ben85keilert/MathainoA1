@@ -129,7 +129,7 @@ jobs:
             | cut -d/ -f2 | sort | uniq -c
 
       - name: Artefakte hochladen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mathainoa1-${{ steps.ver.outputs.version }}
           path: build/apk/*.apk
