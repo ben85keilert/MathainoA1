@@ -102,15 +102,40 @@ jobs:
       # --target-platform android-arm64 entsteht genau eine APK. Beim
       # Split addiert Flutter zum versionCode 2000 (arm64-v8a) — bleibt
       # monoton steigend, nur ein anderer Zahlenraum als bisher.
+      #
+      # Zweimal bauen, dazwischen die Android-Sicherung abschalten: Flet
+      # 0.85 hat keinen Schalter für android:allowBackup, das Manifest
+      # entsteht erst im ersten Lauf (build/flutter). Der zweite Lauf mit
+      # GLEICHEN Optionen erzeugt das Projekt nicht neu und baut mit dem
+      # geänderten Manifest. Begründung in tools/android_sicherung_aus.py.
+      # Vermerk: später vielleicht eine gezielte Sicherung (nur Lernstand,
+      # nie Listen) statt gar keiner — README, „Android-Sicherung“.
       - name: APK bauen (Sideload/GitHub-Release, nur arm64-v8a)
-        run: >
-          flet build apk --verbose
-          --arch arm64-v8a
-          --split-per-abi
-          --flutter-build-args=--target-platform
-          --flutter-build-args=android-arm64
-          --build-version "${{ steps.ver.outputs.version }}"
-          --build-number "${{ steps.ver.outputs.build_number }}"
+        run: |
+          ARGS=(--verbose
+            --arch arm64-v8a
+            --split-per-abi
+            --flutter-build-args=--target-platform
+            --flutter-build-args=android-arm64
+            --build-version "${{ steps.ver.outputs.version }}"
+            --build-number "${{ steps.ver.outputs.build_number }}")
+          flet build apk "${ARGS[@]}"
+          python tools/android_sicherung_aus.py build/flutter
+          rm -f build/apk/*.apk
+          flet build apk "${ARGS[@]}"
+
+      # Die fertige APK selbst prüfen, nicht nur die Vorlage: hätte der
+      # zweite Lauf das Projekt doch neu erzeugt, fehlten die Angaben.
+      - name: Android-Sicherung in der APK prüfen
+        run: |
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          APK=$(ls build/apk/*.apk | head -1)
+          "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > manifest.txt
+          grep -E 'allowBackup|dataExtractionRules' manifest.txt || true
+          grep -Eq 'allowBackup\(0x[0-9a-f]+\)=(false|\(type 0x12\)0x0)[[:space:]]*$' manifest.txt \
+            || { echo "::error::android:allowBackup ist in der APK nicht false"; exit 1; }
+          grep -q 'dataExtractionRules' manifest.txt \
+            || { echo "::error::android:dataExtractionRules fehlt in der APK"; exit 1; }
 
       # Genau eine APK erwartet; fester Dateiname für Release und
       # In-App-Update (storage/updates.py nimmt das erste .apk-Asset)

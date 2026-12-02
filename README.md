@@ -177,6 +177,35 @@ Tag auf den neuen Commit umsetzen (`git push origin :refs/tags/vX` —
 dann neu taggen und pushen), der Workflow hängt die Dateien
 anschließend an das bestehende Release.
 
+### Android-Sicherung (abgeschaltet)
+
+Ohne eigene Angabe sichert Android den App-Speicher — Lernstand,
+Listen, Notizen, Einstellungen — ins Google-Konto und spielt ihn bei
+jeder Neuinstallation zurück, auch nach „Speicher löschen“. Ab Version
+0.9.5 schaltet der Release-Workflow das ab (`android:allowBackup="false"`
+und `dataExtractionRules`, die Cloud-Sicherung und Gerätewechsel
+ausschließen). Flet hat dafür keinen Schalter, darum baut der Workflow
+zweimal und ändert dazwischen das Manifest
+([`tools/android_sicherung_aus.py`](tools/android_sicherung_aus.py));
+ein eigener Schritt prüft die fertige APK. Ein lokales `flet build apk`
+ohne diesen Zwischenschritt baut eine APK **mit** Sicherung.
+
+Eine schon vorhandene Sicherung bleibt im Google-Konto liegen. Ob eine
+Version ohne Sicherung sie beim Installieren noch zurückspielt, ist
+nicht geprüft — sicherer ist, sie vorher zu überschreiben: App-Speicher
+leeren, App einmal öffnen, Sicherung auslösen (Systemeinstellungen →
+Sicherung → „Jetzt sichern“ oder
+`adb shell bmgr backupnow de.benkeilert.mathainoa1`).
+
+**Vermerk — vielleicht später:** Lernstand und Notizen gehen beim
+Gerätewechsel jetzt nur noch über das Backup der App (Einstellungen →
+Backup) mit. Soll Android sie wieder selbst sichern, dann gezielt:
+`dataExtractionRules` mit `<include>` nur für Lernstand und Notizen,
+nie für Listen, Lexikon und Sprach-Cache — und die
+Datenschutzerklärung entsprechend ergänzen. Zu prüfen ist dann auch,
+ob Flet inzwischen einen Schalter für das Manifest bietet und der
+Zwischenschritt entfallen kann.
+
 ### In-App-Update-Check (Sideload-Provisorium)
 
 Die App prüft beim Start (höchstens einmal täglich, still bei Fehlern)
